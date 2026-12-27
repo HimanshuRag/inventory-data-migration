@@ -45,9 +45,14 @@ SELECT 'VR-07', 'qty_on_hand NOT NULL and >= 0', COUNT(*),
 FROM fact_stock_on_hand
 UNION ALL
 -- VR-08  Count date must be a real ISO date and not after cut-over
+-- SQLite's DATE() rolls impossible dates over (DATE('2026-02-31') = '2026-03-03')
+-- instead of returning NULL, so DATE(x) IS NULL alone lets them through.
+-- A valid value must match YYYY-MM-DD exactly and survive DATE() unchanged.
 SELECT 'VR-08', 'last_count_date valid ISO & <= cut-over', COUNT(last_count_date),
        SUM(CASE WHEN last_count_date IS NOT NULL
-                 AND (DATE(last_count_date) IS NULL OR last_count_date > '2026-08-31') THEN 1 ELSE 0 END)
+                 AND (last_count_date NOT GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'
+                      OR DATE(last_count_date) IS NOT last_count_date
+                      OR last_count_date > '2026-08-31') THEN 1 ELSE 0 END)
 FROM fact_stock_on_hand
 UNION ALL
 -- VR-09  Category must come from the approved list
